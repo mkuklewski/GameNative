@@ -21,6 +21,8 @@ import com.winlator.inputcontrols.ControlsProfile;
 import com.winlator.math.Mathf;
 import com.winlator.math.XForm;
 import com.winlator.renderer.ViewTransformation;
+import com.winlator.renderer.VulkanRenderer;
+import com.winlator.renderer.XServerRenderer;
 import com.winlator.winhandler.MouseEventFlags;
 import com.winlator.winhandler.WinHandler;
 import com.winlator.xserver.Pointer;
@@ -329,15 +331,39 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         updateXform(getWidth(), getHeight(), screenInfo.width, screenInfo.height);
     }
 
+    // S23 fork: the touch -> X screen mapping used to assume the picture is always fitted with its
+    // aspect kept. With Toggle Fullscreen or a Stretch / FSR / Fill scaling mode the renderer
+    // stretches or crops it, and in a 4:3 game on a 20:9 screen the cursor drifted further from the
+    // finger or pen the nearer it got to an edge. Mirror VulkanRenderer.updateTransform instead.
+    private boolean xformFullscreen;
+    private int xformScalingMode = VulkanRenderer.SCALE_FIT;
+
     private void updateXform(int outerWidth, int outerHeight, int innerWidth, int innerHeight) {
-        ViewTransformation viewTransformation = new ViewTransformation();
-        viewTransformation.update(outerWidth, outerHeight, innerWidth, innerHeight);
-        float invAspect = 1.0f / viewTransformation.aspect;
-        if (!this.xServer.getRenderer().isFullscreen()) {
+        XServerRenderer renderer = this.xServer.getRenderer();
+        xformFullscreen = renderer != null && renderer.isFullscreen();
+        xformScalingMode = renderer != null ? renderer.getOutputScalingMode() : VulkanRenderer.SCALE_FIT;
+        if (xformFullscreen || xformScalingMode == VulkanRenderer.SCALE_STRETCH) {
+            XForm.makeScale(this.xform, (float) innerWidth / outerWidth, (float) innerHeight / outerHeight);
+        } else if (xformScalingMode == VulkanRenderer.SCALE_FILL) {
+            float scale = Math.max((float) outerWidth / innerWidth, (float) outerHeight / innerHeight);
+            XForm.makeTranslation(this.xform, -(outerWidth - innerWidth * scale) * 0.5f,
+                    -(outerHeight - innerHeight * scale) * 0.5f);
+            XForm.scale(this.xform, 1.0f / scale, 1.0f / scale);
+        } else {
+            ViewTransformation viewTransformation = new ViewTransformation();
+            viewTransformation.update(outerWidth, outerHeight, innerWidth, innerHeight);
+            float invAspect = 1.0f / viewTransformation.aspect;
             XForm.makeTranslation(this.xform, -viewTransformation.viewOffsetX, -viewTransformation.viewOffsetY);
             XForm.scale(this.xform, invAspect, invAspect);
-        } else {
-            XForm.makeScale(this.xform, invAspect, invAspect);
+        }
+    }
+
+    /** S23 fork: scaling mode and fullscreen change from the quick menu, so check before each event. */
+    private void refreshXformIfScalingChanged() {
+        XServerRenderer renderer = this.xServer.getRenderer();
+        if (renderer == null) return;
+        if (renderer.isFullscreen() != xformFullscreen || renderer.getOutputScalingMode() != xformScalingMode) {
+            refreshTransform();
         }
     }
 
@@ -388,6 +414,7 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
 
     @Override
     public boolean onTouchEvent(MotionEvent event) {
+        refreshXformIfScalingChanged();
         boolean isStylus = isEventTriggeredByStylus(event);
         if (touchscreenMouseDisabled
                 && !isStylus
@@ -412,6 +439,7 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
 
     @Override
     public boolean onHoverEvent(MotionEvent event) {
+        refreshXformIfScalingChanged();
         if (isEventTriggeredByStylus(event)) {
             return handleStylusHoverEvent(event);
         }

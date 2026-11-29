@@ -10,6 +10,14 @@ import com.winlator.widget.XServerRendererView;
  */
 public interface XServerRenderer {
     boolean isFullscreen();
+
+    /**
+     * S23 fork: how the picture is scaled onto the surface, as {@link VulkanRenderer#SCALE_FIT},
+     * {@link VulkanRenderer#SCALE_STRETCH} or {@link VulkanRenderer#SCALE_FILL}. The touchpad needs
+     * it so touches land where the stretched or cropped picture shows them.
+     */
+    default int getOutputScalingMode() { return VulkanRenderer.SCALE_FIT; }
+
     void setCursorVisible(boolean visible);
     String getForceFullscreenWMClass();
     void setForceFullscreenWMClass(String wmClass);
