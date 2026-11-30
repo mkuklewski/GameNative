@@ -368,11 +368,21 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
         }
     }
 
+    private String lastTransformLog;
+
     private void updateTransform() {
         if (nativeHandle == 0 || surfaceWidth <= 0 || surfaceHeight <= 0) return;
         ScreenInfo inner = effectiveScreen;
         float fx = (float) xServer.screenInfo.width / inner.width;
         float fy = (float) xServer.screenInfo.height / inner.height;
+        // S23 fork: log what the picture is scaled with, next to TouchpadView's S23Xform line.
+        String transformLog = "surface " + surfaceWidth + "x" + surfaceHeight + " game " + inner.width + "x" + inner.height
+                + " xscreen " + xServer.screenInfo.width + "x" + xServer.screenInfo.height
+                + " mode " + (fullscreen ? "fullscreen" : outputScalingMode) + " cursorY " + screenOffsetYRelativeToCursor;
+        if (!transformLog.equals(lastTransformLog)) {
+            lastTransformLog = transformLog;
+            android.util.Log.i("S23Render", transformLog);
+        }
         if (fullscreen || outputScalingMode == SCALE_STRETCH) {
             nativeSetTransform(nativeHandle, 0, 0, fx, fy);
             nativeScanoutSetDst(nativeHandle,

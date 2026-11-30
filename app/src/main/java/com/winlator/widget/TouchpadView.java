@@ -337,34 +337,88 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
     // finger or pen the nearer it got to an edge. Mirror VulkanRenderer.updateTransform instead.
     private boolean xformFullscreen;
     private int xformScalingMode = VulkanRenderer.SCALE_FIT;
+    // S23 fork: the picture is drawn by the renderer's own view, which sits in a separate host
+    // layout and need not have this view's size or position. Map through its rectangle, and keep
+    // what was used so a change is noticed and logged (tag S23Xform).
+    private final int[] xformLocation = new int[2];
+    private final int[] xformSurfaceLocation = new int[2];
+    private int xformSurfaceWidth, xformSurfaceHeight;
+    private String lastXformLog;
+
+    private View rendererSurfaceView() {
+        XServerRenderer renderer = this.xServer.getRenderer();
+        Object view = renderer != null ? renderer.getRendererView() : null;
+        return view instanceof View ? (View) view : null;
+    }
 
     private void updateXform(int outerWidth, int outerHeight, int innerWidth, int innerHeight) {
         XServerRenderer renderer = this.xServer.getRenderer();
         xformFullscreen = renderer != null && renderer.isFullscreen();
         xformScalingMode = renderer != null ? renderer.getOutputScalingMode() : VulkanRenderer.SCALE_FIT;
+
+        // The surface's rectangle in this view's coordinates; this view itself when it can't be read.
+        float dx = 0, dy = 0;
+        int surfaceWidth = outerWidth, surfaceHeight = outerHeight;
+        View surface = rendererSurfaceView();
+        if (surface != null && surface != this && surface.getWidth() > 0 && surface.getHeight() > 0
+                && isAttachedToWindow() && surface.isAttachedToWindow()) {
+            getLocationOnScreen(xformLocation);
+            surface.getLocationOnScreen(xformSurfaceLocation);
+            dx = xformLocation[0] - xformSurfaceLocation[0];
+            dy = xformLocation[1] - xformSurfaceLocation[1];
+            surfaceWidth = surface.getWidth();
+            surfaceHeight = surface.getHeight();
+        } else {
+            xformLocation[0] = xformLocation[1] = xformSurfaceLocation[0] = xformSurfaceLocation[1] = 0;
+        }
+        xformSurfaceWidth = surfaceWidth;
+        xformSurfaceHeight = surfaceHeight;
+
+        String mode;
         if (xformFullscreen || xformScalingMode == VulkanRenderer.SCALE_STRETCH) {
-            XForm.makeScale(this.xform, (float) innerWidth / outerWidth, (float) innerHeight / outerHeight);
+            mode = xformFullscreen ? "fullscreen" : "stretch";
+            XForm.makeTranslation(this.xform, dx, dy);
+            XForm.scale(this.xform, (float) innerWidth / surfaceWidth, (float) innerHeight / surfaceHeight);
         } else if (xformScalingMode == VulkanRenderer.SCALE_FILL) {
-            float scale = Math.max((float) outerWidth / innerWidth, (float) outerHeight / innerHeight);
-            XForm.makeTranslation(this.xform, -(outerWidth - innerWidth * scale) * 0.5f,
-                    -(outerHeight - innerHeight * scale) * 0.5f);
+            mode = "fill";
+            float scale = Math.max((float) surfaceWidth / innerWidth, (float) surfaceHeight / innerHeight);
+            XForm.makeTranslation(this.xform, dx - (surfaceWidth - innerWidth * scale) * 0.5f,
+                    dy - (surfaceHeight - innerHeight * scale) * 0.5f);
             XForm.scale(this.xform, 1.0f / scale, 1.0f / scale);
         } else {
+            mode = "fit";
             ViewTransformation viewTransformation = new ViewTransformation();
-            viewTransformation.update(outerWidth, outerHeight, innerWidth, innerHeight);
+            viewTransformation.update(surfaceWidth, surfaceHeight, innerWidth, innerHeight);
             float invAspect = 1.0f / viewTransformation.aspect;
-            XForm.makeTranslation(this.xform, -viewTransformation.viewOffsetX, -viewTransformation.viewOffsetY);
+            XForm.makeTranslation(this.xform, dx - viewTransformation.viewOffsetX, dy - viewTransformation.viewOffsetY);
             XForm.scale(this.xform, invAspect, invAspect);
+        }
+
+        String log = "touch " + outerWidth + "x" + outerHeight + "@" + xformLocation[0] + "," + xformLocation[1]
+                + " surface " + surfaceWidth + "x" + surfaceHeight + "@" + xformSurfaceLocation[0] + "," + xformSurfaceLocation[1]
+                + " game " + innerWidth + "x" + innerHeight + " mode " + mode;
+        if (!log.equals(lastXformLog)) {
+            lastXformLog = log;
+            Log.i("S23Xform", log);
         }
     }
 
-    /** S23 fork: scaling mode and fullscreen change from the quick menu, so check before each event. */
+    /** S23 fork: scaling mode, fullscreen and the surface's layout can change, so check before each event. */
+    private final int[] refreshSurfaceLocation = new int[2];
+
     private void refreshXformIfScalingChanged() {
         XServerRenderer renderer = this.xServer.getRenderer();
         if (renderer == null) return;
-        if (renderer.isFullscreen() != xformFullscreen || renderer.getOutputScalingMode() != xformScalingMode) {
-            refreshTransform();
+        boolean changed = renderer.isFullscreen() != xformFullscreen
+                || renderer.getOutputScalingMode() != xformScalingMode;
+        View surface = rendererSurfaceView();
+        if (!changed && surface != null && surface != this && surface.isAttachedToWindow()) {
+            surface.getLocationOnScreen(refreshSurfaceLocation);
+            changed = surface.getWidth() != xformSurfaceWidth || surface.getHeight() != xformSurfaceHeight
+                    || refreshSurfaceLocation[0] != xformSurfaceLocation[0]
+                    || refreshSurfaceLocation[1] != xformSurfaceLocation[1];
         }
+        if (changed) refreshTransform();
     }
 
     private class Finger {
