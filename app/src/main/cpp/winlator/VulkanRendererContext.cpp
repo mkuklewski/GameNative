@@ -1271,6 +1271,13 @@ ok=true;}catch(...){}
         std::lock_guard<std::mutex> lk(renderMutex);
 
         if (!deleteQueue.empty()) {
+            // S23 fork: the other frame in flight may still use these (a window resized by a
+            // resolution change). Destroying objects a pending command buffer references breaks the
+            // driver's bookkeeping when that buffer is reused, so wait for every frame first. Only
+            // resizes and closed windows get here; the timeout keeps a lost fence from hanging us.
+            for (auto& f:inFlightFences) {
+                if (f != VK_NULL_HANDLE) vk_.WaitForFences(device,1,&f,VK_TRUE,1000000000ull);
+            }
             for (auto& wt:deleteQueue) {
                 if (wt.ds  !=VK_NULL_HANDLE) vk_.FreeDescriptorSets(device,winTexPool,1,&wt.ds);
                 if (wt.view!=VK_NULL_HANDLE) vk_.DestroyImageView(device,wt.view,nullptr);
@@ -1777,6 +1784,11 @@ void VulkanRendererContext::setFilterMode(int mode) {
     RLOG("setFilterMode: %d -> %d (%s->%s)", filterMode, mode,
         filterMode==2?(cubicSupported?"CUBIC":"LINEAR"):filterMode==1?"NEAREST":"LINEAR", mode==2?(cubicSupported?"CUBIC":"LINEAR"):mode==1?"NEAREST":"LINEAR");
     if (filterMode==mode) { RLOG("setFilterMode: already set, skipping"); return; }
+    // S23 fork: this runs on a Java thread. Hold the frame lock (no frame recorded or submitted
+    // meanwhile, which DeviceWaitIdle also requires) and renderMutex (texMap and the AHB cache
+    // can't change under the loops below), in renderFrame's order: frameMutex, then renderMutex.
+    std::unique_lock<std::shared_mutex> frameLock(frameMutex);
+    std::lock_guard<std::mutex> lk(renderMutex);
     filterMode=mode;
     vk_.DeviceWaitIdle(device);
     if (sampler!=VK_NULL_HANDLE){vk_.DestroySampler(device,sampler,nullptr);sampler=VK_NULL_HANDLE;}
