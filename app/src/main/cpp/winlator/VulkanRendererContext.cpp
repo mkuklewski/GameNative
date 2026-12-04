@@ -1281,6 +1281,16 @@ ok=true;}catch(...){}
             deleteQueue.clear();
         }
 
+        // S23 fork: resize the cursor texture on this thread, once no frame in flight can still
+        // be reading the old one (same wait as the swapchain resize; fences are reset only later).
+        if (isCursorImageDirty.load() && pendingCursorW>0 && pendingCursorH>0 &&
+            (cursorImg==VK_NULL_HANDLE || cursorTexW!=pendingCursorW || cursorTexH!=pendingCursorH)) {
+            for (auto& f:inFlightFences) {
+                if (f != VK_NULL_HANDLE) vk_.WaitForFences(device,1,&f,VK_TRUE,1000000000ull);
+            }
+            ensureCursorTex(pendingCursorW,pendingCursorH);
+        }
+
         ox=sceneOffsetX; oy=sceneOffsetY; sx=sceneScaleX; sy=sceneScaleY;
         cw=(float)containerWidth; ch=(float)containerHeight;
         ptrX=(short)pointerX.load(); ptrY=(short)pointerY.load();
@@ -1305,17 +1315,19 @@ ok=true;}catch(...){}
             frameDraws.push_back(de);
         }
 
-        if (isCursorImageDirty.load() && cursorImg!=VK_NULL_HANDLE && !cursorPixels.empty()) {
+        if (isCursorImageDirty.load() && cursorImg!=VK_NULL_HANDLE &&
+            cursorPixels.size() == (size_t)cursorTexW*cursorTexH) {
             VkDeviceSize csz=(VkDeviceSize)cursorTexW*cursorTexH*4;
             ensureCursorStaging(csz);
-            isCursorImageDirty.store(false); hasCurUpload=true; curUpload=cursorStg;
-
+            isCursorImageDirty.store(false);
             cursorUploadSize = csz;
+            // S23 fork: copy while holding renderMutex; updateCursorImage may resize cursorPixels.
+            if (cursorStgP) {
+                memcpy(cursorStgP, cursorPixels.data(), csz);
+                hasCurUpload=true; curUpload=cursorStg;
+            }
         }
     }
-
-    if (hasCurUpload && cursorStgP && !cursorPixels.empty())
-        memcpy(cursorStgP, cursorPixels.data(), cursorUploadSize);
 
     bool effectiveCurVis = curVis && !scanoutActive.load();
 
@@ -1600,7 +1612,11 @@ void VulkanRendererContext::setCursorVisible(bool v) {
 void VulkanRendererContext::updateCursorImage(void* px, short w, short h, short hotX, short hotY) {
     if (!px||w<=0||h<=0) return;
     std::lock_guard<std::mutex> lk(renderMutex);
-    ensureCursorTex(w,h);
+    // S23 fork: don't recreate the cursor texture here. This runs on the X server thread, and the
+    // render thread records the cursor copy after dropping renderMutex, so destroying cursorImg /
+    // cursorStg here could land mid-recording (SIGSEGV inside vkCmdCopyBufferToImage in the Adreno
+    // driver, seen in Cultures when the cursor changed with the resolution). renderFrame resizes it.
+    pendingCursorW=w; pendingCursorH=h;
     cursorPixels.resize((size_t)w*h); memcpy(cursorPixels.data(),px,(size_t)w*h*4);
     cursorHotX=hotX; cursorHotY=hotY;
     isCursorImageDirty.store(true); needsRender.store(true); dirtyCV.notify_one();

@@ -310,6 +310,8 @@ private:
 
     std::atomic<bool> cursorVisible{false};
     short  cursorHotX=0, cursorHotY=0, cursorTexW=0, cursorTexH=0;
+    // S23 fork: size asked for by updateCursorImage; the render thread resizes the texture.
+    short  pendingCursorW=0, pendingCursorH=0;
     std::vector<uint32_t>  cursorPixels;
     std::atomic<bool> isCursorImageDirty{false};
     std::atomic<bool> cursorMoved{false};
