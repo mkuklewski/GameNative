@@ -280,7 +280,26 @@ object AppExitRecorder {
         fun dump(bytes: ByteArray, limit: Int): String {
             val sb = StringBuilder()
             sb.append("[tombstone protobuf, ").append(bytes.size).append(" bytes; fields by number, strings as text]\n")
-            message(bytes, 0, bytes.size, 0, sb, limit)
+            val fields = topLevelFields(bytes)
+            if (fields == null) {
+                message(bytes, 0, bytes.size, 0, sb, limit)
+            } else {
+                // S23 fork: the dump is cut at [limit], and in file order the crashing thread (a
+                // field-16 entry keyed by the tid in field 6) and the process's last log lines
+                // (field 18) often fell past the cut. Put them right after the header fields;
+                // other threads, open fds (19) and the memory map (17) follow.
+                val tid = fields.firstOrNull { it.field == 6 && it.value != null }?.value
+                val crashing = fields.filter { it.field == 16 && tid != null && mapKey(bytes, it) == tid }
+                val order = fields.filter { it.field !in BULKY } +
+                    crashing + fields.filter { it.field == 18 } +
+                    fields.filter { it.field == 16 && it !in crashing } +
+                    fields.filter { it.field == 19 } + fields.filter { it.field == 17 }
+                if (crashing.isNotEmpty()) sb.append("[S23 fork: crashing thread ").append(tid).append(" and the log buffers come first]\n")
+                for (f in order) {
+                    if (sb.length > limit) break
+                    message(bytes, f.start, f.end, 0, sb, limit)
+                }
+            }
             if (sb.length > limit) {
                 sb.setLength(limit)
                 sb.append("\n[... truncated ...]\n")
@@ -342,6 +361,56 @@ object AppExitRecorder {
                 }
             }
             return i == to
+        }
+
+        private val BULKY = setOf(16, 17, 18, 19)
+
+        private class Field(val field: Int, val start: Int, val end: Int, val value: Long?)
+
+        /** Top-level fields with their byte ranges (tag included); null if the bytes don't parse. */
+        private fun topLevelFields(b: ByteArray): List<Field>? {
+            val out = ArrayList<Field>()
+            var i = 0
+            while (i < b.size) {
+                val start = i
+                val (tag, i1) = varint(b, i, b.size) ?: return null
+                i = i1
+                var value: Long? = null
+                when ((tag and 7L).toInt()) {
+                    0 -> { val (v, i2) = varint(b, i, b.size) ?: return null; value = v; i = i2 }
+                    1 -> i += 8
+                    5 -> i += 4
+                    2 -> {
+                        val (len, i2) = varint(b, i, b.size) ?: return null
+                        if (len < 0 || i2 + len > b.size) return null
+                        i = i2 + len.toInt()
+                    }
+                    else -> return null
+                }
+                if (i > b.size) return null
+                out += Field((tag ushr 3).toInt(), start, i, value)
+            }
+            return out
+        }
+
+        /** Key (field 1) of a map entry such as a tombstone thread. */
+        private fun mapKey(b: ByteArray, f: Field): Long? {
+            val (_, afterTag) = varint(b, f.start, f.end) ?: return null
+            val (len, s) = varint(b, afterTag, f.end) ?: return null
+            var i = s
+            val end = s + len.toInt()
+            while (i < end) {
+                val (tag, i1) = varint(b, i, end) ?: return null
+                i = i1
+                when ((tag and 7L).toInt()) {
+                    0 -> { val (v, i2) = varint(b, i, end) ?: return null; if ((tag ushr 3) == 1L) return v; i = i2 }
+                    1 -> i += 8
+                    5 -> i += 4
+                    2 -> { val (l, i2) = varint(b, i, end) ?: return null; i = i2 + l.toInt() }
+                    else -> return null
+                }
+            }
+            return null
         }
 
         private fun isText(b: ByteArray, s: Int, e: Int): Boolean {
