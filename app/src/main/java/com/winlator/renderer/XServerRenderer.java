@@ -2,6 +2,7 @@ package com.winlator.renderer;
 
 import com.winlator.widget.FrameRating;
 import com.winlator.widget.XServerRendererView;
+import com.winlator.xserver.ScreenInfo;
 
 /**
  * Shared surface used by the X server and call sites that don't care whether
@@ -17,6 +18,12 @@ public interface XServerRenderer {
      * it so touches land where the stretched or cropped picture shows them.
      */
     default int getOutputScalingMode() { return VulkanRenderer.SCALE_FIT; }
+
+    /**
+     * S23 fork: the game screen size the picture is scaled from right now, or null if unknown.
+     * The touchpad maps from the same size, so the two can't disagree after a resolution change.
+     */
+    default ScreenInfo getDisplayedScreen() { return null; }
 
     void setCursorVisible(boolean visible);
     String getForceFullscreenWMClass();

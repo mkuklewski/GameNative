@@ -49,7 +49,8 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     private final Object lock = new Object();
 
     public final ViewTransformation viewTransformation = new ViewTransformation();
-    private ScreenInfo effectiveScreen;
+    // S23 fork: volatile, TouchpadView reads it from the UI thread.
+    private volatile ScreenInfo effectiveScreen;
     private boolean fullscreen = false;
     private float magnifierZoom = 1.0f;
     private boolean screenOffsetYRelativeToCursor = false;
@@ -1019,6 +1020,7 @@ public class VulkanRenderer implements WindowManager.OnWindowModificationListene
     @Override
     public boolean isFullscreen() { return fullscreen; }
     @Override public int getOutputScalingMode() { return outputScalingMode; }
+    @Override public ScreenInfo getDisplayedScreen() { return effectiveScreen; }
     public void toggleFullscreen() { fullscreen = !fullscreen; synchronized (lock) { updateTransform(); } xServerView.queueEvent(this::updateScene); }
     public void setScreenOffsetYRelativeToCursor(boolean b) { screenOffsetYRelativeToCursor = b; synchronized (lock) { updateTransform(); } }
     public boolean isScreenOffsetYRelativeToCursor() { return screenOffsetYRelativeToCursor; }

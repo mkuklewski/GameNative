@@ -321,14 +321,23 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
     @Override
     protected void onSizeChanged(int w, int h, int oldw, int oldh) {
         super.onSizeChanged(w, h, oldw, oldh);
-        ScreenInfo screenInfo = this.xServer.getEffectiveScreenInfo();
+        ScreenInfo screenInfo = displayedScreen();
         updateXform(w, h, screenInfo.width, screenInfo.height);
     }
 
     public void refreshTransform() {
         if (getWidth() <= 0 || getHeight() <= 0) return;
-        ScreenInfo screenInfo = this.xServer.getEffectiveScreenInfo();
+        ScreenInfo screenInfo = displayedScreen();
         updateXform(getWidth(), getHeight(), screenInfo.width, screenInfo.height);
+    }
+
+    // S23 fork: the size the picture is scaled from. The X server's cached effective screen could
+    // still hold the old size when the desktop-resize refresh ran (Cultures goes 640x480 -> 800x600
+    // -> 1024x768 and the touch mapping stayed at 800x600), so ask the renderer first.
+    private ScreenInfo displayedScreen() {
+        XServerRenderer renderer = this.xServer.getRenderer();
+        ScreenInfo shown = renderer != null ? renderer.getDisplayedScreen() : null;
+        return shown != null && shown.width > 0 && shown.height > 0 ? shown : this.xServer.getEffectiveScreenInfo();
     }
 
     // S23 fork: the touch -> X screen mapping used to assume the picture is always fitted with its
@@ -343,6 +352,7 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
     private final int[] xformLocation = new int[2];
     private final int[] xformSurfaceLocation = new int[2];
     private int xformSurfaceWidth, xformSurfaceHeight;
+    private int xformInnerWidth, xformInnerHeight;
     private String lastXformLog;
 
     private View rendererSurfaceView() {
@@ -373,6 +383,8 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         }
         xformSurfaceWidth = surfaceWidth;
         xformSurfaceHeight = surfaceHeight;
+        xformInnerWidth = innerWidth;
+        xformInnerHeight = innerHeight;
 
         String mode;
         if (xformFullscreen || xformScalingMode == VulkanRenderer.SCALE_STRETCH) {
@@ -403,14 +415,16 @@ public class TouchpadView extends View implements View.OnCapturedPointerListener
         }
     }
 
-    /** S23 fork: scaling mode, fullscreen and the surface's layout can change, so check before each event. */
+    /** S23 fork: scaling mode, fullscreen, game resolution and the surface's layout can change, so check before each event. */
     private final int[] refreshSurfaceLocation = new int[2];
 
     private void refreshXformIfScalingChanged() {
         XServerRenderer renderer = this.xServer.getRenderer();
         if (renderer == null) return;
+        ScreenInfo shown = displayedScreen();
         boolean changed = renderer.isFullscreen() != xformFullscreen
-                || renderer.getOutputScalingMode() != xformScalingMode;
+                || renderer.getOutputScalingMode() != xformScalingMode
+                || shown.width != xformInnerWidth || shown.height != xformInnerHeight;
         View surface = rendererSurfaceView();
         if (!changed && surface != null && surface != this && surface.isAttachedToWindow()) {
             surface.getLocationOnScreen(refreshSurfaceLocation);
