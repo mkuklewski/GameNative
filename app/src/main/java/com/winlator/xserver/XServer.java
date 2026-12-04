@@ -233,6 +233,13 @@ public class XServer {
             return;
         }
         try (XLock lock = lock(Lockable.WINDOW_MANAGER, Lockable.INPUT_DEVICE)) {
+            // S23 fork: clamp here too, as the seat path above does. A touch or a hovering pen over a
+            // letterbox bar maps past the game's edge (x = -150, say); Wine turned that into a mouse
+            // delta the game's own cursor kept while the Windows cursor stopped at the edge, so in
+            // DirectInput games (Cultures) the two drifted apart for good after the first visit to a bar.
+            ScreenInfo bounds = getEffectiveScreenInfo();
+            x = Math.max(0, Math.min(x, bounds.width - 1));
+            y = Math.max(0, Math.min(y, bounds.height - 1));
             pointer.setPosition(x, y);
         }
     }
