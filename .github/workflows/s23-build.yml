@@ -89,6 +89,39 @@ jobs:
         fi
         yes | "$SDKMANAGER" --install "build-tools;34.0.0"
 
+    # The APK ships src/{legacy,modern}/jniLibs/arm64-v8a/libvulkan_renderer.so, a binary upstream
+    # rebuilds by hand: Gradle never compiles app/src/main/cpp, so renderer source changes did
+    # nothing. Build it from this branch's source with upstream's settings (NDK r27d, API 26,
+    # release, 16 KB pages) and put it in place of the prebuilt copy.
+    - name: Build Vulkan renderer from source
+      run: |
+        set -euo pipefail
+        git submodule update --init --recursive app/src/main/cpp/extras/adrenotools app/src/main/cpp/lsfg-vk-android
+        sudo apt-get update -qq
+        sudo apt-get install -y -qq glslang-tools
+        SDKMANAGER="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+        if [ ! -x "$SDKMANAGER" ]; then
+          SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
+        fi
+        yes | "$SDKMANAGER" --install "ndk;27.3.13750724" "cmake;3.22.1" > /dev/null
+        NDK="$ANDROID_HOME/ndk/27.3.13750724"
+        CMAKE_BIN="$ANDROID_HOME/cmake/3.22.1/bin"
+        READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
+        "$CMAKE_BIN/cmake" -S app/src/main/cpp -B build/s23-native -G Ninja \
+          -DCMAKE_MAKE_PROGRAM="$CMAKE_BIN/ninja" \
+          -DCMAKE_TOOLCHAIN_FILE="$NDK/build/cmake/android.toolchain.cmake" \
+          -DANDROID_ABI=arm64-v8a -DANDROID_PLATFORM=android-26 \
+          -DCMAKE_BUILD_TYPE=Release
+        "$CMAKE_BIN/cmake" --build build/s23-native --target vulkan_renderer -j"$(nproc)"
+        LIB=$(find build/s23-native -name libvulkan_renderer.so -print -quit)
+        test -n "$LIB"
+        grep -q "S23 fork renderer" "$LIB"
+        echo "prebuilt: $("$READELF" -n app/src/legacy/jniLibs/arm64-v8a/libvulkan_renderer.so | grep 'Build ID')"
+        echo "source:   $("$READELF" -n "$LIB" | grep 'Build ID')"
+        "$READELF" -lW "$LIB" | grep LOAD
+        for flavor in legacy modern; do cp "$LIB" "app/src/$flavor/jniLibs/arm64-v8a/libvulkan_renderer.so"; done
+        ls -l app/src/*/jniLibs/arm64-v8a/libvulkan_renderer.so
+
     - name: Build bundle
       run: ./gradlew -Pkotlin.daemon.jvmargs=-Xmx4g :app:bundleLegacyRelease
 
@@ -113,6 +146,8 @@ jobs:
         echo "S23_VERSION=$VERSION" >> "$GITHUB_ENV"
         mv universal.apk "GameNative-S23-${VERSION}.apk"
         ls -lh GameNative-S23-*.apk
+        # Never publish an APK with the prebuilt renderer again.
+        unzip -p "GameNative-S23-${VERSION}.apk" lib/arm64-v8a/libvulkan_renderer.so | grep -q "S23 fork renderer"
 
     - name: Upload APK artifact
       uses: actions/upload-artifact@v4

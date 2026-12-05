@@ -7,6 +7,7 @@
 #include <cstring>
 #include "../extras/adrenotools/include/adrenotools/driver.h"
 #include "VulkanRendererContext.h"
+#include <android/log.h>
 
 static void* openAdrenotoolsDriver(const char* driverPath, const char* libraryName, const char* nativeLibDir) {
     if (!driverPath || !libraryName || !nativeLibDir) return nullptr;
@@ -57,6 +58,9 @@ Java_com_winlator_renderer_VulkanRenderer_nativeInit(
 {
     ANativeWindow* win = ANativeWindow_fromSurface(env, surface);
     if (!win) return 0;
+    // S23 fork: the APK used to ship upstream's prebuilt copy of this library, so source fixes
+    // never ran. This line only exists in the library CI compiles from source.
+    __android_log_print(ANDROID_LOG_INFO, "S23Render", "S23 fork renderer, compiled from source " __DATE__ " " __TIME__);
     void* adrenotoolsHandle = nullptr;
     if (jDriverPath && jLibraryName && jNativeLibDir) {
         const char* dp  = env->GetStringUTFChars(jDriverPath,   nullptr);
