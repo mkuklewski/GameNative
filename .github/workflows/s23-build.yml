@@ -103,9 +103,12 @@ jobs:
         if [ ! -x "$SDKMANAGER" ]; then
           SDKMANAGER="$ANDROID_SDK_ROOT/cmdline-tools/latest/bin/sdkmanager"
         fi
-        yes | "$SDKMANAGER" --install "ndk;27.3.13750724" "cmake;3.22.1" > /dev/null
+        # yes dies of SIGPIPE once sdkmanager stops reading; with pipefail that alone fails the step
+        (yes || true) | "$SDKMANAGER" --install "ndk;27.3.13750724" "cmake;3.22.1" > /dev/null
         NDK="$ANDROID_HOME/ndk/27.3.13750724"
         CMAKE_BIN="$ANDROID_HOME/cmake/3.22.1/bin"
+        test -f "$NDK/build/cmake/android.toolchain.cmake"
+        test -x "$CMAKE_BIN/ninja"
         READELF="$NDK/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-readelf"
         "$CMAKE_BIN/cmake" -S app/src/main/cpp -B build/s23-native -G Ninja \
           -DCMAKE_MAKE_PROGRAM="$CMAKE_BIN/ninja" \
