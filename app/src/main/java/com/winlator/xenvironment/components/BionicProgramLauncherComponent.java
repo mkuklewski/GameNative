@@ -85,6 +85,12 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
     private String fexcorePreset = FEXCorePreset.INTERMEDIATE;
     private Callback<Integer> terminationCallback;
     private static final Object lock = new Object();
+    static final String GST_FEATURE_RANK = "ximagesink:3000,avdec_wmav1:PRIMARY,avdec_wmav2:PRIMARY,avdec_wmapro:PRIMARY,avdec_wmalossless:PRIMARY,avdec_wmavoice:PRIMARY";
+
+    static String gstFeatureRank(String containerRank) {
+        return containerRank == null || containerRank.isEmpty() ? GST_FEATURE_RANK : GST_FEATURE_RANK + "," + containerRank;
+    }
+
     private boolean wow64Mode = true;
     private final ContentsManager contentsManager;
     private final ContentProfile wineProfile;
@@ -171,27 +177,57 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
     // Runs after each guest launch, with the guest's own wine already spawned.
     private Runnable onGuestStarted;
     public void setOnGuestStarted(Runnable r) { this.onGuestStarted = r; }
+    private static final Object startState = new Object();
+    private static Thread startingThread;
+    private static final List<BionicProgramLauncherComponent> deferredStops = new ArrayList<>();
+
     @Override
     public void start() {
         synchronized (lock) {
-            FexCodeCaches.onGuestStarting(environment.getContext(), contentsManager, this, gameStart);
-            stop();
-            if (wineInfo.isArm64EC())
-                extractEmulatorsDlls();
-            else
-                extractBox64Files();
-            if (preUnpack != null) preUnpack.run();
-            if (launchCancelled != null && launchCancelled.getAsBoolean()) throw new IllegalStateException("Launch cancelled before the guest started");
-            FexCodeCaches.onGuestReady(this);
-            pid = execGuestProgram();
-            Log.d("BionicProgramLauncherComponent", "Process " + pid + " started");
-            SteamService.setKeepAlive(true);
-            if (pid != -1 && onGuestStarted != null) onGuestStarted.run();
+            synchronized (startState) {
+                startingThread = Thread.currentThread();
+            }
+            try {
+                FexCodeCaches.onGuestStarting(environment.getContext(), contentsManager, this, gameStart);
+                stop();
+                if (wineInfo.isArm64EC())
+                    extractEmulatorsDlls();
+                else
+                    extractBox64Files();
+                if (preUnpack != null) preUnpack.run();
+                if (launchCancelled != null && launchCancelled.getAsBoolean()) throw new IllegalStateException("Launch cancelled before the guest started");
+                FexCodeCaches.onGuestReady(this);
+                pid = execGuestProgram();
+                Log.d("BionicProgramLauncherComponent", "Process " + pid + " started");
+                SteamService.setKeepAlive(true);
+                if (pid != -1 && onGuestStarted != null) onGuestStarted.run();
+            } finally {
+                List<BionicProgramLauncherComponent> stops;
+                synchronized (startState) {
+                    startingThread = null;
+                    stops = new ArrayList<>(deferredStops);
+                    deferredStops.clear();
+                }
+                for (BionicProgramLauncherComponent component : stops) {
+                    try {
+                        component.stop();
+                    } catch (RuntimeException e) {
+                        Log.e("BionicProgramLauncherComponent", "Deferred stop failed", e);
+                    }
+                }
+            }
         }
     }
 
     @Override
     public void stop() {
+        synchronized (startState) {
+            if (startingThread != null && startingThread != Thread.currentThread()) {
+                if (!deferredStops.contains(this)) deferredStops.add(this);
+                Log.w("BionicProgramLauncherComponent", "Stop requested while " + startingThread.getName() + " is starting the guest; it stops once start ends");
+                return;
+            }
+        }
         synchronized (lock) {
             if (pid != -1) {
                 Process.killProcess(pid);
@@ -376,7 +412,7 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         envVars.put("PREFIX", rootDir.getPath() + "/usr");
         envVars.put("WINE_DISABLE_FULLSCREEN_HACK", "1");
         envVars.put("ENABLE_UTIL_LAYER", "1");
-        envVars.put("GST_PLUGIN_FEATURE_RANK", "ximagesink:3000");
+        envVars.put("GST_PLUGIN_FEATURE_RANK", GST_FEATURE_RANK);
         envVars.put("ALSA_CONFIG_PATH", rootDir.getPath() + "/usr/share/alsa/alsa.conf" + ":" + rootDir.getPath() + "/usr/etc/alsa/conf.d/android_aserver.conf");
         envVars.put("ALSA_PLUGIN_DIR", rootDir.getPath() + "/usr/lib/alsa-lib");
         envVars.put("OPENSSL_CONF", rootDir.getPath() + "/usr/etc/tls/openssl.cnf");
@@ -458,6 +494,7 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
         // Merge any additional environment variables from external sources
         if (this.envVars != null) {
             envVars.putAll(this.envVars);
+            envVars.put("GST_PLUGIN_FEATURE_RANK", gstFeatureRank(this.envVars.get("GST_PLUGIN_FEATURE_RANK")));
         }
 
         // Code-map capture (input for offline code caches, uploaded after exit) is decided here, after
@@ -1159,6 +1196,10 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
     }
 
     public String execShellCommand(String command, boolean includeStderr, EnvVars extraEnv, String[] unsetEnv) {
+        return execShellCommand(command, includeStderr, extraEnv, unsetEnv, null);
+    }
+
+    public String execShellCommand(String command, boolean includeStderr, EnvVars extraEnv, String[] unsetEnv, Callback<String> onLine) {
         Context context = environment.getContext();
         ImageFs imageFs = ImageFs.find(context);
         EnvVars envVars = buildShellEnvVars(extraEnv, unsetEnv);
@@ -1176,7 +1217,7 @@ public class BionicProgramLauncherComponent extends GuestProgramLauncherComponen
 
         Log.d("BionicProgramLauncherComponent", "Shell command is " + finalCommand);
         return ProcessHelper.execWithOutput(finalCommand, envVars.toStringArray(),
-                workingDir != null ? workingDir : imageFs.getRootDir(), includeStderr);
+                workingDir != null ? workingDir : imageFs.getRootDir(), includeStderr, -1, onLine);
     }
 
     public EnvVars buildShellEnvVars(EnvVars extraEnv, String[] unsetEnv) {

@@ -639,6 +639,9 @@
     <string name="allow_steam_updates">Permitir atualizações do Steam</string>
     <string name="allow_steam_updates_description">Atualiza o Steam para a versão mais recente. Reduz significativamente o desempenho.</string>
     <string name="steam_type">Tipo de Steam</string>
+    <string name="open_keyboard_on_game_request">Abrir o teclado quando o jogo pedir</string>
+    <string name="open_keyboard_on_game_request_description">Mostra o teclado na tela ou uma caixa de texto quando o jogo precisa que você digite</string>
+    <string name="game_text_input_title">Digite o texto</string>
 
     <!-- Container Configuration: Graphics -->
     <string name="graphics_driver">Driver Gráfico</string>
@@ -654,6 +657,8 @@
     <string name="sf_compat_mode">Modo de Compatibilidade</string>
     <string name="sf_compat_mode_description">Desative para melhor desempenho. Mantenha ativado para corrigir cores invertidas e evitar travamentos.</string>
     <string name="vkd3d_feature_level">Nível de recurso do VKD3D</string>
+    <string name="vkd3d_version">Versão do VKD3D</string>
+    <string name="vkd3d_needs_newer_dxvk">Requer DXVK 2.1.0 ou mais recente</string>
     <string name="use_dri3">Usar DRI3</string>
     <string name="use_dri3_description">Desabilitar pode corrigir glitches gráficos em alguns dispositivos</string>
     <string name="use_legacy_renderer">Usar renderizador legado</string>
@@ -837,6 +842,9 @@
     <string name="allowed_orientations">Orientações Permitidas</string>
     <string name="select_wine_debug_channels">Selecionar Canais de Debug do Wine</string>
     <string name="cpu_label">CPU%d</string>
+    <string name="cpu_cluster_prime">Prime</string>
+    <string name="cpu_cluster_performance">Desempenho</string>
+    <string name="cpu_cluster_efficiency">Eficiência</string>
     <string name="describe_what_happened">Descreva o que aconteceu</string>
     <string name="get_support_on_discord">Obtenha suporte no Discord</string>
 
@@ -1002,6 +1010,27 @@
         <item quantity="other">Otimize %1$d jogos por mês.</item>
     </plurals>
     <string name="membership_plan_pro_optimize">Otimize jogos sem limite.</string>
+    <string name="membership_card_how_to">Como usar seu plano</string>
+    <string name="membership_strip_unlimited_wins">Ilimitado · %1$d com melhora</string>
+    <string name="membership_strip_left_wins">Restam este mês: %1$d · com melhora: %2$d</string>
+    <plurals name="membership_wins_count">
+        <item quantity="one">%1$d jogo roda melhor</item>
+        <item quantity="other">%1$d jogos rodam melhor</item>
+    </plurals>
+    <string name="optimize_result_fps">Taxa de quadros +%1$d %%</string>
+    <string name="optimize_result_fps_range">Taxa de quadros %1$d → %2$d fps</string>
+    <string name="optimize_result_stutter">Travadas −%1$d %%</string>
+    <string name="optimize_result_steady">Estável a %1$d fps</string>
+    <string name="membership_plans_from">Planos a partir de $5/mês</string>
+    <string name="membership_plans_from_priced">Planos a partir de %1$s/mês</string>
+    <plurals name="membership_ai_fixes">
+        <item quantity="one">Respostas, acompanhamento, %1$d correção personalizada por mês</item>
+        <item quantity="other">Respostas, acompanhamento, %1$d correções personalizadas por mês</item>
+    </plurals>
+    <string name="membership_ai_trial_used">Análise grátis usada</string>
+    <string name="membership_sheet_title">Sua assinatura</string>
+    <string name="membership_sheet_optimize_how">Abra as Opções de um jogo e escolha “Otimizar”.</string>
+    <string name="membership_sheet_ai_how">Abra as Opções de um jogo e escolha “Obter ajuda de AI”. As respostas chegam em “Ajuda de AI”.</string>
     <string name="membership_plans_title">Tornar-se membro</string>
     <string name="support_already_member">Já é membro? Entrar</string>
     <string name="support_checkout_expired">Este pagamento expirou. Se você já pagou, entre com o e-mail usado e seu plano aparecerá.</string>
@@ -1580,7 +1609,6 @@
     <string name="game_options_help_info">Ajuda e informações</string>
 
     <!-- System Menu -->
-    <string name="press_b_to_close">Pressione B para fechar</string>
     <string name="menu">Menu</string>
 
     <!-- Gamepad Actions -->
@@ -1677,6 +1705,7 @@
     <string name="steam_install_space_prompt">O aplicativo sendo instalado tem os seguintes requisitos de espaço. Deseja continuar?\n\n\tTamanho do download: %1$s\n\tTamanho no disco: %2$s\n\tEspaço disponível: %3$s</string>
     <string name="steam_install_space">Tamanho do download: %1$s\nTamanho no disco: %2$s\nEspaço disponível: %3$s</string>
     <string name="steam_installing_branch">Instalando o ramo \"%1$s\"</string>
+    <string name="steam_dlc_included_with_game">Incluído no jogo</string>
     <string name="steam_install_not_enough_space">O aplicativo sendo instalado precisa de %1$s de espaço, mas há apenas %2$s restante neste dispositivo</string>
     <string name="library_cancel_download_message">Tem certeza de que deseja cancelar o download do aplicativo?</string>
     <string name="steam_imagefs_download_install_title">Baixar &amp; instalar ImageFS</string>
@@ -1817,6 +1846,16 @@
     <string name="epic_settings_login_subtitle">Entre na sua conta Epic Games</string>
     <string name="epic_login_success_title">Login bem-sucedido</string>
     <string name="epic_login_cancel">Cancelar</string>
+    <string name="epic_terms_eula_title">Aceitar o contrato de licença da Epic</string>
+    <string name="epic_terms_eula_message">A Epic Games exige que você aceite o Contrato de Licença de Usuário Final antes de continuar.</string>
+    <string name="epic_terms_privacy_title">Aceitar a política de privacidade da Epic</string>
+    <string name="epic_terms_privacy_message">A Epic Games exige que você aceite a Política de Privacidade antes de continuar.</string>
+    <string name="epic_terms_read">Ler o documento</string>
+    <string name="epic_terms_accept">Aceitar</string>
+    <string name="epic_terms_website_title">Concluir no site da Epic</string>
+    <string name="epic_terms_website_message">A Epic Games precisa que você conclua uma etapa na sua conta antes de continuar. Abra o site da Epic, entre, siga as instruções e tente novamente.</string>
+    <string name="epic_terms_open_website">Abrir o site da Epic</string>
+    <string name="epic_agreement_message">A Epic Games exige que você aceite este contrato antes de jogar.</string>
     <string name="epic_settings_logout_title">Sair do Epic</string>
     <string name="epic_settings_logout_subtitle">Desconecte sua conta Epic Games</string>
     <string name="epic_logout_confirm_title">Sair do Epic Games?</string>
@@ -1991,8 +2030,6 @@
     <string name="optimize_after_helped_cooler">Essa mudança ajudou: menos calor e mais duração da bateria</string>
     <string name="optimize_after_kept_no_visible">Ainda sem mudança visível</string>
     <string name="optimize_after_kept_no_visible_body">Mantivemos esta etapa e vamos tentar a próxima na próxima vez que você iniciar o jogo.</string>
-    <string name="optimize_measured_fps">+%1$d %% de taxa de quadros</string>
-    <string name="optimize_measured_stutter">Travadas %1$d %% menores</string>
     <string name="optimize_keep_going">Continuar</string>
     <string name="optimize_happy">Estou satisfeito</string>
     <string name="optimize_undo">Desfazer</string>
@@ -2399,6 +2436,7 @@
     <string name="debug_report_no_log">Nenhum log de depuração foi capturado nesta execução.</string>
     <string name="debug_offer_title">Receba ajuda da AI com esta falha</string>
     <string name="debug_offer_message">Essa sessão terminou antes do esperado. Execute %1$s mais uma vez com o registro de depuração ativado e nossa AI lerá o log e dirá o que mudar.</string>
+    <string name="debug_offer_message_asked">Execute %1$s mais uma vez com o registro de depuração ativado e nossa AI lerá o log e dirá o que mudar.</string>
     <string name="debug_offer_confirm">Iniciar execução de depuração</string>
     <string name="debug_prerun_title">Receba ajuda da AI</string>
     <string name="debug_prerun_message_1">Executa o jogo com registro de depuração e compartilha o log com nossa AI no Discord ao sair. Jogue até que o problema aconteça.</string>
@@ -3135,6 +3173,7 @@
     <string name="boot_progress_reading_interfaces">lendo interfaces</string>
     <string name="boot_progress_graphics_driver">driver gráfico %1$s</string>
     <string name="boot_progress_dxwrapper">dxwrapper %1$s</string>
+    <string name="dxwrapper_arm64_fallback">Este %1$s só funciona com o Proton ARM64EC. Usando o %1$s %2$s nesta inicialização.</string>
     <string name="boot_progress_component">componente %1$s</string>
     <string name="boot_progress_core_driver">driver principal %1$s</string>
     <string name="boot_rec_badge">Recomendado para você</string>
@@ -3355,6 +3394,9 @@
     <string name="support_wait_title">Aguardando a resposta da Ajuda de AI</string>
     <string name="support_wait_text">Seu relatório foi enviado. Avisaremos quando a resposta estiver pronta.</string>
     <string name="support_wait_stop">Parar</string>
+    <string name="save_upload_waiting">Aguardando conexão para enviar seu save</string>
+    <string name="save_upload_uploading">Enviando seu save</string>
+    <string name="save_upload_cancel">Cancelar envio</string>
     <string name="support_reply_ready_tap">Toque para ler.</string>
     <string name="support_notify_me">Avise-me quando a resposta chegar</string>
     <string name="support_files_listing">Lista da pasta: %1$s</string>
@@ -3402,6 +3444,8 @@
     <string name="html5_optin_install_path_unresolvable">A adesão ao HTML5 não conseguiu resolver o caminho de instalação.</string>
     <string name="html5_engine_changed">Motor de %1$s atualizado: %2$s → %3$s. Configuração do contêiner atualizada.</string>
     <string name="html5_switch_hint">Usar HTML5 para melhor desempenho (beta)</string>
+    <string name="component_update_title">Componentes mais novos · Atualizar</string>
+    <string name="component_update_done">Componentes atualizados.</string>
     <string name="html5_runtime_graphics_alloc_failure">Não foi possível alocar recursos gráficos para este título no modo HTML5. Tente alternar para o Wine nas configurações do contêiner.</string>
     <string name="library_runtime_label">Runtime</string>
     <string name="library_runtime_value_webview">WebView</string>
@@ -3435,11 +3479,6 @@
     <string name="neuralscale_npu_unavailable">Este dispositivo não consegue acessar um nó de computação Hexagon, então as opções de NPU ficam ocultas.</string>
     <string name="neuralscale_full_gpu_withdrawn">O FSR 4.1 Full foi retirado neste dispositivo, então o FSR 4.1 Lite é usado em seu lugar.</string>
     <string name="neuralscale_no_game_api">Nenhuma chamada DLSS, XeSS ou FSR encontrada, então o upscaler nativo não pode ser usado neste jogo.</string>
-    <string name="neuralscale_no_resolution">O FSR 4 renderiza em %1$s fixo, então não aparece neste tamanho de tela.</string>
-    <string name="neuralscale_sync">Sincronização NPU</string>
-    <string name="neuralscale_sync_async">Assíncrono</string>
-    <string name="neuralscale_sync_sync">Síncrono</string>
-    <string name="neuralscale_sync_description">Aguarda cada inferência de IA em vez de adiantar um quadro.</string>
     <string name="neuralscale_sharpness">Nitidez</string>
     <string name="neuralscale_spoof">GPU reportada</string>
     <string name="neuralscale_spoof_off">Dispositivo (sem falsificação)</string>
@@ -3464,4 +3503,36 @@
     <string name="neuralscale_status_dispatches">Envios</string>
     <string name="neuralscale_status_reason">Estado</string>
     <string name="neuralscale_status_idle">Ocioso</string>
+    <string name="base_game_title">Jogo base necessário</string>
+    <string name="base_game_not_installed_message">%1$s precisa que %2$s esteja instalado para funcionar.</string>
+    <string name="base_game_not_owned_message">%1$s precisa de %2$s, que não está na sua biblioteca Steam.</string>
+    <string name="base_game_install">Instalar %1$s</string>
+    <string name="base_game_launch_anyway">Iniciar mesmo assim</string>
+    <string name="base_game_unknown_name">o jogo base (app Steam %1$d)</string>
+    <string name="base_game_uninstall_dependents">%1$s é necessário para: %2$s. Eles não vão iniciar até você reinstalá-lo.</string>
+    <string name="first_game_title">Comece com um jogo que roda bem</string>
+    <string name="first_game_subtitle_owned">Estes jogos da sua biblioteca rodam bem aqui e baixam rápido.</string>
+    <string name="first_game_subtitle_free">Nenhum dos seus jogos é uma aposta certa ainda. Estes jogos grátis rodam bem aqui e baixam rápido.</string>
+    <string name="first_game_tier_device">Roda bem neste dispositivo</string>
+    <string name="first_game_tier_similar">Roda bem em dispositivos parecidos</string>
+    <string name="first_game_label_free">Grátis</string>
+    <string name="first_game_label_demo">Demo</string>
+    <string name="first_game_added_note">Será adicionado à sua biblioteca Steam</string>
+    <string name="first_game_action_get">Adicionar à biblioteca</string>
+    <string name="first_game_claiming">Adicionando…</string>
+    <string name="first_game_claim_failed">Não foi possível adicionar esse jogo. Tente outro ou pule.</string>
+    <string name="first_game_added">Adicionado à sua biblioteca Steam</string>
+    <string name="first_game_alternates">Ou experimente um destes</string>
+    <string name="first_game_alternate_one">Ou experimente este</string>
+    <string name="first_game_retry_title">%1$s não rodou bem</string>
+    <string name="first_game_retry_title_soft">Problemas com %1$s?</string>
+    <string name="first_game_retry_subtitle_owned">Estes jogos da sua biblioteca também rodam bem aqui.</string>
+    <string name="first_game_retry_subtitle_free">Estes jogos grátis rodam bem aqui.</string>
+    <string name="first_game_retry_help">Obter ajuda com %1$s</string>
+    <string name="first_launch_space_warning">A primeira inicialização precisa de cerca de 3,5 GB livres no armazenamento interno. Você tem %1$s.</string>
+    <string name="first_game_skip">Pular</string>
+    <string name="first_game_more_title">Mais jogos para este dispositivo</string>
+    <string name="first_game_more_body">Outros jogos da sua biblioteca que também rodam bem neste dispositivo: %1$d</string>
+    <string name="first_game_more_show">Mostrar</string>
+    <string name="first_game_more_dismiss">Agora não</string>
 </resources>

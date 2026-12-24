@@ -64,6 +64,7 @@ fun GeneralTabContent(
     nonzeroResolutionError: String,
     isHtml5: Boolean = false,
     isSteamGame: Boolean = false,
+    isEpicGame: Boolean = false,
 ) {
     val wineOnlyEnabled = !isHtml5
     val config = state.config.value
@@ -516,17 +517,28 @@ fun GeneralTabContent(
                     state.config.value = config.copy(steamType = type)
                 },
             )
+            if (config.steamType.equals(Container.STEAM_TYPE_HEADLESS, ignoreCase = true)) {
+                SettingsSwitch(
+                    colors = settingsTileColorsAlt(),
+                    title = { Text(text = stringResource(R.string.open_keyboard_on_game_request)) },
+                    subtitle = { Text(text = stringResource(R.string.open_keyboard_on_game_request_description)) },
+                    state = config.openKeyboardOnGameRequest,
+                    onCheckedChange = { state.config.value = config.copy(openKeyboardOnGameRequest = it) },
+                )
+            }
         }
         val anticheatAvailable = config.containerVariant.equals(Container.BIONIC, ignoreCase = true) &&
             config.wineVersion.contains("arm64ec", ignoreCase = true)
-        if (isSteamGame && (anticheatAvailable || config.enableAnticheat)) {
+        if ((isSteamGame || isEpicGame) && (anticheatAvailable || config.enableAnticheat)) {
             SettingsSwitch(
                 colors = settingsTileColorsAlt(),
                 title = { Text(text = stringResource(R.string.anticheat_title)) },
                 subtitle = { Text(text = stringResource(R.string.anticheat_description)) },
                 state = config.enableAnticheat,
                 onCheckedChange = {
-                    state.config.value = if (it) {
+                    state.config.value = if (it && isEpicGame) {
+                        config.copy(enableAnticheat = true, anticheatUserSet = true)
+                    } else if (it) {
                         config.copy(enableAnticheat = true, anticheatUserSet = true, launchRealSteam = true, launchBionicSteam = false)
                     } else {
                         config.copy(enableAnticheat = false, anticheatUserSet = true)

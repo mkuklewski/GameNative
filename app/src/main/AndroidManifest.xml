@@ -110,6 +110,12 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="gamenative" android:host="run" />
             </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="gamenative" android:host="membership" />
+            </intent-filter>
 
             <!--Allows app window to be resized on Oculus Quest VR headsets-->
             <meta-data
@@ -242,6 +248,12 @@
 
         <service
             android:name=".service.NexusModImportService"
+            android:enabled="true"
+            android:exported="false"
+            android:foregroundServiceType="dataSync" />
+
+        <service
+            android:name=".service.cloud.SaveUploadService"
             android:enabled="true"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
