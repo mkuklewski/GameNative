@@ -83,8 +83,8 @@ android {
         // (1.4.0-s23.1, 1.4.0-s23.2, ...). versionCode stays upstream's because the
         // GameNative servers receive it (best-config, update check); Android still
         // installs a build with an equal versionCode as an in-place update.
-        val upstreamVersionName = "1.4.2"
-        val s23Patch = 19
+        val upstreamVersionName = "1.4.3-prerelease"
+        val s23Patch = 20
         versionCode = 30
         versionName = "$upstreamVersionName-s23.$s23Patch"
 
